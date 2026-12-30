@@ -1,0 +1,42 @@
+name: Import Toolchain Scout source archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract source archive into repository root
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="ToolchainScout-0.1.2a1-source.zip"
+          test -f "$archive" || { echo "Missing $archive in repository root"; exit 1; }
+          mkdir -p .import_tmp
+          unzip -q "$archive" -d .import_tmp
+          test -d .import_tmp/ToolchainScout || { echo "Archive layout was not as expected"; exit 1; }
+          rsync -a --exclude='*.egg-info/' .import_tmp/ToolchainScout/ ./
+          rm -rf .import_tmp
+          rm -f "$archive"
+          find . -type d -name '*.egg-info' -prune -exec rm -rf {} +
+
+      - name: Commit imported source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Import Toolchain Scout 0.1.2a1 source"
+          git push
