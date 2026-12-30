@@ -1,0 +1,32 @@
+name: Feature request
+description: Propose a user problem and a focused improvement.
+title: "feature: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety requirements
+      options:
+        - label: This request can be satisfied without silently modifying a machine or project.
+          required: true
+        - label: This request does not require executing arbitrary project scripts.
+          required: true
