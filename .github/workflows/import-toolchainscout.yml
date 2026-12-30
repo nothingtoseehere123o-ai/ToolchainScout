@@ -6,13 +6,19 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: toolchainscout-import
+  cancel-in-progress: false
+
 jobs:
   import:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out repository
+      - name: Check out latest repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Extract source archive
         shell: bash
@@ -20,30 +26,37 @@ jobs:
           set -euo pipefail
 
           archive="ToolchainScout-0.1.2a1-source.zip"
-          test -f "$archive" || {
-            echo "Missing source archive: $archive"
-            exit 1
-          }
 
-          mkdir -p .import_tmp
-          unzip -q "$archive" -d .import_tmp
+          if [[ ! -f "$archive" ]]; then
+            if [[ -f "pyproject.toml" && -f "src/toolchain_scout/cli.py" ]]; then
+              echo "Source already imported."
+              exit 0
+            fi
 
-          test -d .import_tmp/ToolchainScout || {
-            echo "Unexpected archive structure"
+            echo "::error::Source archive is missing."
             exit 1
-          }
+          fi
+
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"' EXIT
+
+          unzip -q "$archive" -d "$temp_dir"
+
+          source_dir="$temp_dir/ToolchainScout"
+
+          test -f "$source_dir/pyproject.toml"
+          test -f "$source_dir/src/toolchain_scout/cli.py"
 
           rsync -a \
             --exclude='*.egg-info/' \
-            --exclude='.github/workflows/***' \
-            .import_tmp/ToolchainScout/ ./
+            --exclude='/.github/workflows/' \
+            "$source_dir/" ./
 
-          rm -rf .import_tmp
           rm -f "$archive"
 
           find . -type d -name '*.egg-info' -prune -exec rm -rf {} +
 
-      - name: Commit and push imported source
+      - name: Commit and push source
         shell: bash
         run: |
           set -euo pipefail
@@ -59,4 +72,8 @@ jobs:
           fi
 
           git commit -m "Import Toolchain Scout 0.1.2a1 source"
-          git push
+
+          git fetch origin main
+          git rebase origin/main
+
+          git push origin HEAD:main
